@@ -96,7 +96,8 @@ The release is universal (Apple silicon and Intel) and signed ad hoc, not notari
 
 ```sh
 trouser open example.com      # open the default profile's window
-trouser page                  # what matters on the page, with ids
+trouser page                  # read the screen as Markdown with commands beside controls
+trouser page --compact        # shorter overview with ids
 trouser tap "learn more"      # click the control that matches
 trouser page --all            # every element on the page
 ```

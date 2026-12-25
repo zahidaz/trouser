@@ -54,8 +54,13 @@ struct CommandTests {
     }
 
     @Test func parsesModelCommands() throws {
-        #expect(try Command(arguments: ["page"]) == .page(profile: nil, action: .brief(json: false)))
-        #expect(try Command(arguments: ["page", "--json"]) == .page(profile: nil, action: .brief(json: true)))
+        #expect(try Command(arguments: ["page"]) == .page(profile: nil, action: .brief(.markdown)))
+        #expect(try Command(arguments: ["page", "--compact"]) == .page(profile: nil, action: .brief(.text)))
+        #expect(throws: CommandError.usage) { try Command(arguments: ["page", "--compact", "--all"]) }
+        #expect(throws: CommandError.usage) { try Command(arguments: ["page", "--compact", "--md"]) }
+        #expect(try Command(arguments: ["page", "--json"]) == .page(profile: nil, action: .brief(.json)))
+        #expect(try Command(arguments: ["page", "--md"]) == .page(profile: nil, action: .brief(.markdown)))
+        #expect(throws: CommandError.usage) { try Command(arguments: ["page", "--md", "--json"]) }
         #expect(try Command(arguments: ["page", "--all"]) == .page(profile: nil, action: .state(json: false, recognizing: false)))
         #expect(try Command(arguments: ["page", "--ocr", "--json", "--all"]) == .page(profile: nil, action: .state(json: true, recognizing: true)))
         #expect(throws: CommandError.usage) { try Command(arguments: ["page", "--ocr"]) }

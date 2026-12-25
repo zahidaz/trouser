@@ -12,6 +12,18 @@ scripts/harness/harness.sh build|start|cli …|stop
 - The harness runs a separate app with its own container against the local pages in `scripts/harness/pages`, without touching the installed app. WebKit sends loopback traffic around the proxy, so the pages call `harness.invalid`, which the harness profile blocks.
 - Every push to `main` runs the tests and builds `Trouser.zip` as a workflow artifact; pushing a tag such as `v1.2.0` publishes it as a release with that version.
 
+## Timing browser actions
+
+```sh
+scripts/harness/harness.sh build
+scripts/harness/harness.sh start
+scripts/harness/settle-timing.sh
+LIVE=1 RUNS=3 scripts/harness/settle-timing.sh precise
+scripts/harness/harness.sh stop
+```
+
+The timing script uses the `default` profile and seven samples per action unless overridden. Set `LIVE=1` to include the cost of `screenshot --live`. Each sample reloads the test page and resolves button targets before timing the CLI call. The script reports individual times and the median in milliseconds. It exits nonzero if a command fails or an expected result is missing from the reply after the command summary.
+
 ## Layout
 
 | Folder | Holds |

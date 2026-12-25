@@ -5,7 +5,8 @@ extension Command {
     Commands act on the front tab of the active profile unless -p is given.
 
     Read
-      page [--json]                   what matters on the page: blockers, main actions, fields and navigation, with ids
+      page [--md]                     read the screen as Markdown with Trouser commands beside controls
+      page --compact | --json         short overview with ids, in text or JSON
       page --all [--json] [--ocr]     every element with a stable id, role, label, value, states and position
       query <expr>                    elements matching roles, states, ids and quoted text: button "Save", textbox, !disabled
       screenshot [--full]             save the visible page, or the whole page, as PNG

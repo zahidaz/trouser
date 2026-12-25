@@ -9,7 +9,7 @@
 <circle cx="70" cy="22" r="6.5" fill="#28c840"/>
 <text x="390" y="27" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="13" fill="#7f97c9">trouser</text>
 <g font-family="ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace" font-size="14.5" xml:space="preserve">
-<text x="28" y="76"><tspan fill="#f2a03d">$</tspan><tspan fill="#f4f6fb"> trouser page</tspan></text>
+<text x="28" y="76"><tspan fill="#f2a03d">$</tspan><tspan fill="#f4f6fb"> trouser page --compact</tspan></text>
 <text x="28" y="101" fill="#9fc0ff">Store listing — shop.example.com/admin/app/42/listing</text>
 <text x="28" y="126"><tspan fill="#ff8a7a">!</tspan><tspan fill="#ffd08a"> e4</tspan><tspan fill="#c9d4ec"> textbox “App name” (empty) required</tspan></text>
 <text x="28" y="151"><tspan fill="#7f97c9">&gt;</tspan><tspan fill="#ffd08a"> e6</tspan><tspan fill="#c9d4ec"> button “Save draft”</tspan></text>

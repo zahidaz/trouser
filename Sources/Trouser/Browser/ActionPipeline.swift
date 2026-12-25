@@ -202,11 +202,15 @@ struct ActionPipeline {
 
     private func read(_ action: PageAction, from tab: BrowserWindowController) async throws -> String? {
         switch action {
-        case .brief(let json):
+        case .brief(let format):
             let model = try await tab.pageModel.snapshot()
             tab.pageModel.record(model)
             let brief = PageBrief(model: model, signals: briefSignals(for: tab))
-            return json ? try brief.json() : brief.lines.joined(separator: "\n")
+            switch format {
+            case .text: return brief.lines.joined(separator: "\n")
+            case .json: return try brief.json()
+            case .markdown: return brief.markdown(model: model)
+            }
         case .state(let json, let recognizing):
             let model = recognizing ? try await tab.pageModel.refresh(recognizing: true) : try await tab.pageModel.snapshot()
             tab.pageModel.record(model)

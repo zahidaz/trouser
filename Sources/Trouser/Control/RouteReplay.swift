@@ -49,7 +49,7 @@ struct RouteReplay {
 
     private var brief: String {
         get async {
-            await session.actions.perform(.brief(json: false)).message
+            await session.actions.perform(.brief(.text)).message
         }
     }
 

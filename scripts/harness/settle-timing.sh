@@ -1,18 +1,18 @@
 #!/bin/bash
-set -uo pipefail
+set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 HARNESS=scripts/harness/harness.sh
 PROFILE="${1:-default}"
 RUNS="${RUNS:-7}"
 PAGE="$($HARNESS url)settle.html"
+[[ $RUNS =~ ^[1-9][0-9]*$ ]] || { echo "RUNS must be a positive integer" >&2; exit 2; }
+export LC_NUMERIC=C
+TIMEFORMAT='%3R'
+failed=0
 
 cli() {
     $HARNESS cli -p "$PROFILE" "$@"
-}
-
-now() {
-    python3 -c 'import time; print(int(time.monotonic() * 1000))'
 }
 
 id_of() {
@@ -42,26 +42,36 @@ measure() {
                 *) resolved+=("$word") ;;
             esac
         done
-        local start reply end
-        start=$(now)
-        reply=$(cli "${resolved[@]}" 2>&1)
-        end=$(now)
-        times+=($((end - start)))
-        grep -q -- "$expected" <<<"$reply" && correct=$((correct + 1))
+        local result reply seconds match
+        result=$({ time cli "${resolved[@]}"; } 2>&1) || { echo "$result" >&2; exit 1; }
+        seconds=${result##*$'\n'}
+        reply=${result%$'\n'*}
+        times+=("$((10#${seconds/./}))")
+        match=${expected/\%/text $run}
+        if [[ $reply == *$'\n'*"$match"* ]]; then
+            correct=$((correct + 1))
+        else
+            failed=1
+            printf '%s run %d: expected %s after the command summary, got:\n%s\n' "$name" "$run" "$match" "$reply" >&2
+        fi
     done
     printf '%-28s median %5d ms  runs %s  correct %d/%d\n' "$name" "$(printf '%s\n' "${times[@]}" | median)" "${times[*]}" "$correct" "$RUNS"
 }
 
 $HARNESS cli status | grep -q "^$PROFILE  (open" || cli open "$PAGE" >/dev/null
-$HARNESS cli -p "$PROFILE" live >/dev/null 2>&1 &
-LIVE=$!
-trap 'kill $LIVE 2>/dev/null' EXIT
+if [[ ${LIVE:-0} == 1 ]]; then
+    exec 3< <(exec "$HARNESS" cli -p "$PROFILE" screenshot --live)
+    pid=$!
+    trap 'kill "$pid" 2>/dev/null || true' EXIT
+    read -r -t 10 live_path <&3 && [[ $live_path == *.live.jpg ]] || { echo "Live screenshot failed to start" >&2; exit 1; }
+fi
 
-measure "act press (changes page)" "Immediate change" act @"Change now" press
-measure "act press (does nothing)" "no visible change" act @"Do nothing" press
-measure "do field = text" "text" do Name = %
+measure "tap (changes page)" "Immediate change" tap @"Change now"
+measure "tap (does nothing)" "no visible change" tap @"Do nothing"
+measure "set field" "%" set Name %
 measure "click x y" "Immediate change" click ^"Change now"
-measure "act press (navigates)" "Harness Home" act @"Open home" press
-measure "act press (fetch, 300 ms)" "Fetched 300 ms" act @"Fetch then change in 300 ms" press
-measure "act press (fetch, 1 s)" "Fetched 1 s" act @"Fetch then change in 1 s" press
-measure "act press (timer, 300 ms)" "Timed 300 ms" act @"Change in 300 ms" press
+measure "tap (navigates)" "Harness Home" tap @"Open home"
+measure "tap (fetch, 300 ms)" "Fetched 300 ms" tap @"Fetch then change in 300 ms"
+measure "tap (fetch, 1 s)" "Fetched 1 s" tap @"Fetch then change in 1 s"
+measure "tap (timer, 300 ms)" "Timed 300 ms" tap @"Change in 300 ms"
+exit "$failed"

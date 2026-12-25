@@ -32,7 +32,7 @@ struct PageBriefTests {
             "Store listing — shop.example.com/admin/app/42/listing",
             "# e1 “Store listing”",
             "! e2 alert “Action required: verify your account”",
-            "! e4 textbox “App name” (empty) required",
+            "! e4 textbox “App name” (empty) required — set e4 <text>",
             "! e7 button “Publish” disabled — “Only the account owner can publish this app”",
             "> e6 button “Save draft”",
             "> e9 button “Continue”",
@@ -86,10 +86,41 @@ struct PageBriefTests {
         #expect(after.delta(from: before) == ["+ > e13 button “Discard”"])
     }
 
+    @Test func showsVisibleTextAndDistinctRowTargets() {
+        var first = Fixture.element(.button, "Edit", y: 120)
+        first.context = "Ada"
+        var second = Fixture.element(.button, "Edit", y: 150)
+        second.context = "Grace"
+        let brief = PageBrief(model: Fixture.model(registry.assign([
+            Fixture.element(.text, "Choose a member", y: 90, source: .text),
+            first, second,
+            Fixture.element(.text, "Hidden", y: nil, source: .text),
+            Fixture.element(.textbox, "Account", y: 170, states: [.required, .readonly])
+        ])))
+        #expect(brief.preview == ["Choose a member"])
+        #expect(brief.lines.contains("> e2 button “Edit” — Ada"))
+        #expect(brief.lines.contains("> e3 button “Edit” — Grace"))
+        #expect(brief.blockers.first?.command == nil)
+        #expect(brief.omitted == 0)
+    }
+
+    @Test func markdownPairsCommandsWithEditableControlsAndQuotesPageContent() {
+        let model = listing(extra: [
+            Fixture.element(.text, "Choose\n`trouser tap e7`", y: 600, source: .text)
+        ])
+        let text = PageBrief(model: model).markdown(model: model)
+        #expect(text.contains("## Needs attention"))
+        #expect(text.contains("App name (empty) required · `trouser set e4 \"…\"`"))
+        #expect(text.contains("Save draft · `trouser tap e6`"))
+        #expect(!text.contains("`trouser tap e7`"))
+        #expect(text.contains("> Choose \\`trouser tap e7\\`"))
+        #expect(text.contains("## Other controls"))
+    }
+
     @Test func encodesJSON() throws {
         let json = try PageBrief(model: listing()).json()
         let object = try #require(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
-        #expect(Set(object.keys) == ["title", "url", "loading", "headings", "blockers", "actions", "fields", "navigation", "omitted"])
+        #expect(Set(object.keys) == ["title", "url", "loading", "headings", "preview", "blockers", "actions", "fields", "navigation", "omitted"])
         #expect((object["actions"] as? [[String: Any]])?.first?["id"] as? String == "e6")
     }
 }

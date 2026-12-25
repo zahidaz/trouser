@@ -8,6 +8,7 @@ struct PageBrief: Equatable {
         var value: String?
         var states: [ElementState] = []
         var note: String?
+        var command: String?
         var destination: String?
         var similar = 0
 
@@ -43,6 +44,9 @@ struct PageBrief: Equatable {
             if let note {
                 line += " — \(note)"
             }
+            if let command {
+                line += " — \(command)"
+            }
             if let destination {
                 line += " → \(destination)"
             }
@@ -59,6 +63,7 @@ struct PageBrief: Equatable {
     let url: URL?
     let loading: Bool
     private(set) var headings: [Item] = []
+    private(set) var preview: [String] = []
     private(set) var blockers: [Item] = []
     private(set) var actions: [Item] = []
     private(set) var fields: [Item] = []
@@ -98,18 +103,41 @@ struct PageBrief: Equatable {
         let links = actionable.filter { ($0.role == .link || $0.role == .tab) && $0.visible && !shown.contains($0.id) }
         navigation = Array(Self.grouped(links, item: item).prefix(Self.navigationLimit))
 
-        let listed = headings.count + blockers.count + fields.count + actions.count + navigation.count
-        omitted = max(0, controls.filter(\.role.isActionable).count - listed)
+        let listed = Set((fields + actions + navigation).compactMap(\.id))
+        omitted = controls.filter { $0.role.isActionable && !listed.contains($0.id) }.count
+        var seen = Self.coveredText(headings + blockers)
+        for element in model.elements where element.visible && element.role == .text {
+            let key = element.label.matchKey
+            guard !key.isEmpty, seen.insert(key).inserted else { continue }
+            preview.append(String(element.label.prefix(120)) + (element.label.count > 120 ? "…" : ""))
+            if preview.count == 3 { break }
+        }
+    }
+
+    static func coveredText(_ items: [Item]) -> Set<String> {
+        var keys = Set(items.map(\.label.matchKey))
+        for note in items.compactMap(\.note) where note.hasPrefix("“") {
+            keys.insert(String(note.dropFirst().dropLast()).matchKey)
+        }
+        return keys
     }
 
     var lines: [String] {
         var lines = [header]
         lines += headings.map { "# \($0.id ?? "") “\($0.label)”" }
         lines += blockers.map { "! \($0.line)" }
+        if !preview.isEmpty {
+            lines.append("text: " + preview.map { "“\($0)”" }.joined(separator: " · "))
+        }
         lines += actions.map { "> \($0.line)" }
         lines += fields.map { "= \($0.line)" }
         if !navigation.isEmpty {
-            lines.append("nav: " + navigation.map { "\($0.id ?? "") “\($0.label)”" + ($0.destination.map { " → \($0)" } ?? "") }.joined(separator: " · "))
+            let links = navigation.map { link in
+                let context = link.note.map { " — \($0)" } ?? ""
+                let destination = link.destination.map { " → \($0)" } ?? ""
+                return "\(link.id ?? "") “\(link.label)”\(context)\(destination)"
+            }
+            lines.append("nav: " + links.joined(separator: " · "))
         }
         if omitted > 0 {
             lines.append("\(omitted) more controls; run: trouser page --all")
@@ -139,6 +167,7 @@ struct PageBrief: Equatable {
         let url: String?
         let loading: Bool
         let headings: [Item]
+        let preview: [String]
         let blockers: [Item]
         let actions: [Item]
         let fields: [Item]
@@ -150,6 +179,7 @@ struct PageBrief: Equatable {
             url = brief.url?.absoluteString
             loading = brief.loading
             headings = brief.headings
+            preview = brief.preview
             blockers = brief.blockers
             actions = brief.actions
             fields = brief.fields
@@ -169,10 +199,11 @@ struct PageBrief: Equatable {
             blockers.append(item(element, nil))
         }
         for element in model.elements where element.source == .dom && element.role.isField {
-            if element.states.contains(.invalid) {
-                blockers.append(item(element, nil))
-            } else if element.states.contains(.required), element.value == nil, element.role.isFillable {
-                blockers.append(item(element, nil))
+            if element.states.contains(.invalid) || (element.states.contains(.required) && element.value == nil && element.role.isFillable) {
+                let editable = element.visible && element.role.isFillable && !element.states.contains(.disabled) && !element.states.contains(.readonly)
+                var field = item(element, nil)
+                if editable { field.command = "set \(element.id) <text>" }
+                blockers.append(field)
             }
         }
         var explained: Set<String> = []
@@ -213,19 +244,22 @@ struct PageBrief: Equatable {
     }
 
     private static func grouped(_ elements: [ModelElement], item: (ModelElement, String?) -> Item) -> [Item] {
+        let labels = elements.map { $0.name.matchKey }
+        let repeated = Set(Dictionary(grouping: labels, by: { $0 }).filter { $0.value.count > 1 }.keys)
         var order: [String] = []
-        var groups: [String: (first: ModelElement, count: Int)] = [:]
-        for element in elements {
-            let key = "\(element.role.rawValue)|\(element.name.matchKey.numberless)"
+        var groups: [String: (first: ModelElement, context: String?, count: Int)] = [:]
+        for (element, label) in zip(elements, labels) {
+            let context = repeated.contains(label) && !element.label.isEmpty ? element.context : nil
+            let key = "\(element.role.rawValue)|\(label.numberless)|\(context ?? "")"
             if let group = groups[key] {
-                groups[key] = (group.first, group.count + 1)
+                groups[key] = (group.first, group.context, group.count + 1)
             } else {
-                groups[key] = (element, 1)
+                groups[key] = (element, context, 1)
                 order.append(key)
             }
         }
         return order.compactMap { groups[$0] }.map { group in
-            var entry = item(group.first, nil)
+            var entry = item(group.first, group.context)
             entry.similar = group.count - 1
             return entry
         }

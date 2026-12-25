@@ -153,12 +153,17 @@ extension PageAction {
             guard arguments.isEmpty || arguments == ["--all"] else { throw CommandError.usage }
             self = .source(all: !arguments.isEmpty)
         case "page":
-            let flags = Set(arguments)
-            let all = flags.contains("--all")
-            guard flags.count == arguments.count, flags.isSubset(of: all ? ["--all", "--json", "--ocr"] : ["--json"]) else {
-                throw CommandError.usage
+            switch arguments {
+            case [], ["--md"]: self = .brief(.markdown)
+            case ["--compact"]: self = .brief(.text)
+            case ["--json"]: self = .brief(.json)
+            default:
+                let flags = Set(arguments)
+                guard flags.contains("--all"), flags.count == arguments.count, flags.isSubset(of: ["--all", "--json", "--ocr"]) else {
+                    throw CommandError.usage
+                }
+                self = .state(json: flags.contains("--json"), recognizing: flags.contains("--ocr"))
             }
-            self = all ? .state(json: flags.contains("--json"), recognizing: flags.contains("--ocr")) : .brief(json: flags.contains("--json"))
         case "query":
             self = .query(try ModelQuery(arguments: arguments))
         case "tap":

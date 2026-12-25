@@ -12,7 +12,11 @@ enum TabAction: Equatable {
 }
 
 enum PageAction: Equatable {
-    case brief(json: Bool)
+    enum BriefFormat: Equatable {
+        case text, json, markdown
+    }
+
+    case brief(BriefFormat)
     case state(json: Bool, recognizing: Bool)
     case query(ModelQuery)
     case act(ElementCommand)
